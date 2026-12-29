@@ -80,7 +80,26 @@ RUN apt-get update && rosdep update --rosdistro humble \
  && python3 -m pip install --no-cache-dir "setuptools==58.2.0" \
  && rm -rf /var/lib/apt/lists/* /tmp/deps
 
-# 4. Environment. GZ_VERSION tells ros_gz-based builds which Gazebo to use.
+# 4. Two Gazebo plugins, rebuilt with fixes that are merged upstream but not in a release yet:
+#    - Buoyancy: gz-math 7.6 and 7.7 put the centre of buoyancy of a nearly level box that is
+#      partly out of the water up to kilometres away, which throws the vehicle into a spin (or
+#      crashes Gazebo) at the surface. https://github.com/gazebosim/gz-math/pull/852
+#    - Hydrodynamics: gz-sim 8.16.0 applies the added-mass Coriolis force with the wrong sign, so
+#      turning while moving gains energy. https://github.com/gazebosim/gz-sim/pull/4375
+#    Remove this step when libgz-math7 is newer than 7.7.0 and libgz-sim8 is newer than 8.16.0.
+ARG GZ_MATH_FIX=4ab46faa25015734a3bd52854ec06e0bf11b1bd4
+ARG GZ_SIM_FIX=91c6c2e3503a3488cf97f35870b0e9f10c4b021f
+RUN mkdir /tmp/gz && cd /tmp/gz && GZ=https://raw.githubusercontent.com/gazebosim \
+ && curl -fsSL -o /usr/include/gz/math7/gz/math/detail/Box.hh $GZ/gz-math/$GZ_MATH_FIX/include/gz/math/detail/Box.hh \
+ && for f in buoyancy/Buoyancy.cc buoyancy/Buoyancy.hh hydrodynamics/Hydrodynamics.cc \
+             hydrodynamics/Hydrodynamics.hh hydrodynamics/HydrodynamicsUtils.hh; do \
+      curl -fsSL -O $GZ/gz-sim/$GZ_SIM_FIX/src/systems/$f || exit 1; done \
+ && for name in Buoyancy Hydrodynamics; do \
+      g++ -std=c++17 -O2 -fPIC -shared $name.cc $(pkg-config --cflags --libs gz-sim8 gz-common5-graphics eigen3) \
+        -o "$(readlink -f /usr/lib/*-linux-gnu/gz-sim-8/plugins/libgz-sim8-$(echo $name | tr A-Z a-z)-system.so)" || exit 1; done \
+ && rm -rf /tmp/gz
+
+# 5. Environment. GZ_VERSION tells ros_gz-based builds which Gazebo to use.
 #    GZ_PARTITION keeps this container's Gazebo traffic separate (same value the
 #    old devcontainer used).
 ENV GZ_VERSION=harmonic

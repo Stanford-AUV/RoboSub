@@ -72,6 +72,9 @@ class SimGroundTruth(Node):
                 self.last_pose.pose.orientation.z,
             ])
             
+            if last_quat @ current_quat < 0:  # q and -q are the same attitude
+                current_quat = -current_quat
+
             angular_velocity = get_angular_velocity(last_quat, current_quat, delta_t)
             twist.angular.x = angular_velocity[0]
             twist.angular.y = angular_velocity[1]
