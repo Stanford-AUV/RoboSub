@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 
-from geometry_msgs.msg import QuaternionStamped
+from geometry_msgs.msg import QuaternionStamped, Vector3Stamped
 from sensor_msgs.msg import Imu
 
 import math
@@ -19,6 +19,7 @@ class SimImu(Node):
 
         # Publish List
         self.quaternion_publisher = self.create_publisher(QuaternionStamped, "/filter/quaternion", 10)
+        self.rate_publisher = self.create_publisher(Vector3Stamped, "/imu/angular_velocity", 10)
         
         # Suscribe List
         self.create_subscription(Imu, "gz/imu", self.on_imu, 10)
@@ -43,6 +44,16 @@ class SimImu(Node):
         out.quaternion.z = float(z)
         out.quaternion.w = float(w)
         self.quaternion_publisher.publish(out)
+
+        # The driver's gyro topic: body frame, rad/s, carrying the same yaw drift.
+        # Noise is the static-log density 1.4e-4 rad/s/sqrt(Hz) at 400 Hz.
+        drift = gz_true_orientation.inv().apply([0, 0, math.radians(self.drift_rate)])
+        rate = Vector3Stamped()
+        rate.header = msg.header
+        rate.vector.x = float(msg.angular_velocity.x + drift[0] + np.random.normal(0, 0.0028))
+        rate.vector.y = float(msg.angular_velocity.y + drift[1] + np.random.normal(0, 0.0028))
+        rate.vector.z = float(msg.angular_velocity.z + drift[2] + np.random.normal(0, 0.0028))
+        self.rate_publisher.publish(rate)
 
         # self.get_logger().info(f"drift {math.degrees(yaw_drift):.1f} deg", throttle_duration_sec=1.0)
         # noise_deg = math.degrees((xsens_drifted_orientation.inv() * xsens_noisy_drifted_orientation).magnitude())
