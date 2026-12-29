@@ -27,7 +27,7 @@ class ErrorStateEKF:
         HP = H @ self.P
         S = HP @ H.T + R
         nis = float(y @ np.linalg.solve(S, y))
-        if gated and nis > sensor.gate:
+        if gated and not nis <= sensor.gate:  # also catches NaN
             return False, nis
 
         K = np.linalg.solve(S, HP).T

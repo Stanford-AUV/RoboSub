@@ -26,9 +26,37 @@ class Fit:
     residual: np.ndarray  # rms misfit per axis, N and N m
 
 
-def fit(params, t, q, nu, tau, window=0.5):
-    """Fit from samples at times t (n,): q (n,4), nu (n,6), and tau (n,6) held from each t on."""
+def fit(params, segments, window=0.5, blocks=10):
+    """Fit from one or more stretches of motion.
+
+    Each segment is (t, q, nu, tau): times (n,), attitude (n,4), velocity (n,6), and wrench
+    (n,6), where each wrench holds until the next time.
+    """
     M = rigid_body_mass(params)
+    parts = [_windows(M, *segment, window) for segment in segments]
+    A, b = (np.concatenate(p) for p in zip(*parts))
+    still = np.linalg.norm(A, axis=(0, 1)) == 0
+    if np.any(still):
+        raise ValueError("no motion on: " + ", ".join(np.array(NAMES)[still]))
+    if len(b) < 2 * blocks:
+        raise ValueError(f"only {len(b)} windows of data; need at least {2 * blocks}")
+
+    # Two passes: the first finds how noisy each axis is, the second weights by it.
+    values, _ = _solve(A, b, np.ones(6))
+    misfit = np.sqrt(np.mean((b - A @ values) ** 2, axis=0))
+    weight = 1 / np.maximum(misfit, 1e-9)
+    values, condition = _solve(A, b, weight)
+
+    # Jackknife: refit without each block of time and see how far the values move. Unlike the
+    # textbook formula, this stays honest when neighbouring windows share an error.
+    block = np.arange(len(b)) * blocks // len(b)
+    refits = np.array([_solve(A[block != k], b[block != k], weight)[0] for k in range(blocks)])
+    std = np.sqrt((blocks - 1) * np.var(refits, axis=0))
+    return Fit(values, std, condition, misfit / window)
+
+
+def _windows(M, t, q, nu, tau, window):
+    """The equations of one segment, one per window and axis: A @ values = b."""
     n = len(t)
     A, b = np.zeros((n, 6, 22)), np.zeros((n, 6))
     for i in range(n):
@@ -40,31 +68,22 @@ def fit(params, t, q, nu, tau, window=0.5):
         A[i, 3:, 19:] = -skew(up)
         b[i] = -S @ M @ nu[i]
 
-    step = max(1, round(window / np.median(np.diff(t))))
-    edges = np.arange(0, n, step)
+    edges = np.arange(0, n, max(1, round(window / np.median(np.diff(t)))))
     dt = np.diff(t)[:, None]
     # tau is held between samples; the rest varies smoothly.
-    b = _over_windows(dt * (tau[:-1] + 0.5 * (b[1:] + b[:-1])), edges) - np.diff(nu[edges], axis=0) @ M.T
-    A = _over_windows(0.5 * dt[:, None] * (A[1:] + A[:-1]), edges)
+    b = _sums(dt * (tau[:-1] + 0.5 * (b[1:] + b[:-1])), edges) - np.diff(nu[edges], axis=0) @ M.T
+    A = _sums(0.5 * dt[:, None] * (A[1:] + A[:-1]), edges)
     A[:, range(6), range(6)] -= np.diff(nu[edges], axis=0)
-
-    # Two passes: the first finds how noisy each axis is, the second weights by it.
-    weight = np.ones(6)
-    for _ in range(2):
-        Aw, bw = (A * weight[:, None]).reshape(-1, 22), (b * weight).reshape(-1)
-        scale = np.linalg.norm(Aw, axis=0)
-        if np.any(scale == 0):
-            raise ValueError("no motion on: " + ", ".join(np.array(NAMES)[scale == 0]))
-        values = np.linalg.lstsq(Aw / scale, bw, rcond=None)[0] / scale
-        misfit = np.sqrt(np.mean((b - A @ values) ** 2, axis=0))
-        weight = 1 / np.maximum(misfit, 1e-9)
-    # misfit weights make the scaled residual unit variance, so the covariance is (A^T A)^-1.
-    scaled = (A * weight[:, None]).reshape(-1, 22) / scale
-    std = np.sqrt(np.diag(np.linalg.inv(scaled.T @ scaled))) / scale
-    return Fit(values, std, float(np.linalg.cond(Aw / scale)), misfit / window)
+    return A, b
 
 
-def _over_windows(steps, edges):
+def _sums(steps, edges):
     """Sum of steps between consecutive edges."""
     total = np.concatenate([np.zeros((1,) + steps.shape[1:]), np.cumsum(steps, axis=0)])
     return np.diff(total[edges], axis=0)
+
+
+def _solve(A, b, weight):
+    A, b = (A * weight[:, None]).reshape(-1, A.shape[2]), (b * weight).reshape(-1)
+    scale = np.linalg.norm(A, axis=0)
+    return np.linalg.lstsq(A / scale, b, rcond=None)[0] / scale, float(np.linalg.cond(A / scale))

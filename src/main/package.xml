@@ -12,6 +12,7 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>control</exec_depend>
   <exec_depend>hardware</exec_depend>
+  <exec_depend>hsr_ekf</exec_depend>
   <exec_depend>manual</exec_depend>
   <exec_depend>perception</exec_depend>
   <exec_depend>planning</exec_depend>

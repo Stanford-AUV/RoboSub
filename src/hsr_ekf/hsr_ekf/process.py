@@ -25,9 +25,10 @@ def rk4_step(f, x, u, dt):
 class ConstantVelocityModel:
     """Body velocity stays constant; all acceleration is noise. Ignores tau."""
 
-    def __init__(self, accel_noise, ang_accel_noise):
-        """White-noise densities on v_dot (m^2/s^3) and w_dot (rad^2/s^3), scalar or per axis."""
+    def __init__(self, accel_noise, ang_accel_noise, attitude_noise=0.0):
+        """White-noise densities on v_dot (m^2/s^3), w_dot (rad^2/s^3) and attitude (rad^2/s)."""
         self._density = np.zeros(12)
+        self._density[DTH] = attitude_noise
         self._density[DV] = accel_noise
         self._density[DW] = ang_accel_noise
         if np.any(self._density < 0):
@@ -71,8 +72,8 @@ class ConstantVelocityModel:
 class HydroModel(ConstantVelocityModel):
     """Acceleration from the equation of motion; noise covers what it leaves out."""
 
-    def __init__(self, params, accel_noise, ang_accel_noise):
-        super().__init__(accel_noise, ang_accel_noise)
+    def __init__(self, params, *noise):
+        super().__init__(*noise)
         self.dynamics = Dynamics(params)
 
     def acceleration(self, x, tau):

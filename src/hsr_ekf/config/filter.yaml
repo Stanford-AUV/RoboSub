@@ -4,10 +4,12 @@
     # hydro: predict with the equation of motion. constant_velocity: ignore thrust.
     process_model: hydro
 
-    # White-noise density of the acceleration the model misses: about 2 s^2 T for an error
-    # of size s that lasts T seconds.
-    accel_noise: 0.04       # m^2/s^3, s = 0.2 m/s^2 for 0.5 s
-    ang_accel_noise: 0.05   # rad^2/s^3, s = 0.3 rad/s^2 for 0.3 s
+    # White-noise density of what the model misses. An error of size s lasting T seconds
+    # counts as about 2 s^2 T. Large on purpose while vehicle_model.yaml holds placeholders:
+    # smaller values let a wrong model overrule a healthy DVL (test_estimator.py).
+    accel_noise: 0.2        # m^2/s^3, s = 0.5 m/s^2 for 0.4 s
+    ang_accel_noise: 5.0    # rad^2/s^3, s = 2.5 rad/s^2 for 0.4 s; the gyro covers the rest
+    attitude_noise: 1.0e-4  # rad^2/s, lets the IMU attitude correct gyro bias within seconds
 
     # Readings carry their own variance (hardware/sensors.yaml). These are the smallest
     # values believed: dvl.py squares one error reading, which can come out near zero.

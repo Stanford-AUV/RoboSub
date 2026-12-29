@@ -11,5 +11,5 @@ Conventions, shared by every module:
   * nu = [v, w]; tau = [force, torque] about the body origin, body frame.
   * SI units. Thruster commands are in kgf and are converted in the ROS node.
 
-Only node.py imports ROS. The derivation is in src/localization/README.md.
+Only node.py imports ROS. The derivation is in src/localization/DERIVATION.md.
 """

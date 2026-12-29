@@ -5,6 +5,7 @@
 # every thruster so the sub powers down safely.
 #
 # Usage: bash launch_sub.sh [waypoints.yaml]
+#        ESTIMATOR=shadow bash launch_sub.sh    # stock (default), shadow or hsr; see localization.py
 #
 # The optional argument picks the waypoint yaml for path_generator (bare
 # filename, resolved against the planning share dir; default segments.yaml).
@@ -332,6 +333,7 @@ launch_group() {
         # The planning launch takes the waypoint yaml chosen on our command line.
         local extra=()
         [ "$lf" = "planning" ] && extra=("waypoints_path:=${WAYPOINTS_YAML}")
+        [ "$lf" = "localization" ] && extra=("estimator:=${ESTIMATOR:-stock}")
         echo ">>> ros2 launch main ${lf}.py ${extra[*]:-}  (log: $LOG_DIR/${lf}.log)"
         ros2 launch main "${lf}.py" ${extra[@]:+"${extra[@]}"} </dev/null >"$LOG_DIR/${lf}.log" 2>&1 &
         local pid="$!"

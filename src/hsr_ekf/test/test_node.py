@@ -93,6 +93,17 @@ def test_set_pose_moves_the_filter_there_at_rest(node):
     assert abs(node.sent[-1].pose.pose.position.x - 5.0) < 0.01
 
 
+def test_malformed_messages_are_ignored(node):
+    node.on_attitude(attitude(T0))
+    node.on_set_pose(stamped(PoseWithCovarianceStamped(), T0))  # zero quaternion
+    msg = stamped(PoseWithCovarianceStamped(), T0)
+    msg.pose.pose.orientation.w, msg.pose.pose.position.x = 1.0, float("nan")
+    node.on_set_pose(msg)
+    node.on_thrusts(stamped(ThrustsStamped(thrusts=[1.0, 2.0]), T0))
+    node.on_attitude(attitude(T0 + 0.01))
+    assert np.all(np.isfinite(node.sent[-1].pose.covariance)) and node.sent[-1].pose.pose.position.x == 0
+
+
 def test_keeps_publishing_when_the_imu_stops(node):
     node.on_attitude(attitude(T0))
     node.on_timer()

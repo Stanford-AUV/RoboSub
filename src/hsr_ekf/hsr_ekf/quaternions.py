@@ -10,10 +10,6 @@ import numpy as np
 SMALL_ANGLE = 1e-10  # below this, Exp and Log use their Taylor forms
 
 
-def quat_identity():
-    return np.array([0.0, 0.0, 0.0, 1.0])
-
-
 def quat_normalize(q):
     """q / |q|, sign kept. Raises ValueError for a zero quaternion."""
     x, y, z, w = q
@@ -51,27 +47,6 @@ def quat_to_R(q):
     ])
 
 
-def R_to_quat(R):
-    """Unit quaternion (w >= 0) of a rotation matrix, by Shepperd's method.
-
-    Dividing by the largest component keeps it accurate near half turns.
-    """
-    R = np.asarray(R, dtype=float)
-    t = np.trace(R)
-    four_sq = np.array([1 + 2 * R[0, 0] - t, 1 + 2 * R[1, 1] - t, 1 + 2 * R[2, 2] - t, 1 + t])
-    i = int(np.argmax(four_sq))
-    if i == 3:
-        q = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1], four_sq[3]])
-    else:
-        j, k = (i + 1) % 3, (i + 2) % 3
-        q = np.empty(4)
-        q[i] = four_sq[i]
-        q[j] = R[i, j] + R[j, i]
-        q[k] = R[i, k] + R[k, i]
-        q[3] = R[k, j] - R[j, k]
-    return quat_normalize(-q if q[3] < 0 else q)
-
-
 def quat_exp(rotvec):
     """Unit quaternion of a rotation vector (axis times angle, rad)."""
     x, y, z = rotvec
@@ -88,11 +63,6 @@ def quat_log(q):
     n = sqrt(x * x + y * y + z * z)
     s = 2.0 / w if n < SMALL_ANGLE else 2.0 * atan2(n, w) / n
     return np.array([s * x, s * y, s * z])
-
-
-def quat_rotate(q, v):
-    """R(q) v."""
-    return quat_to_R(q) @ v
 
 
 def quat_error(q_ref, q):

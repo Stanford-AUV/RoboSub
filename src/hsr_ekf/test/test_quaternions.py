@@ -10,23 +10,20 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from hsr_ekf.rotations import is_rotation
 from hsr_ekf.quaternions import (
-    R_to_quat,
     quat_conjugate,
     quat_error,
     quat_exp,
-    quat_identity,
     quat_log,
     quat_multiply,
     quat_normalize,
-    quat_rotate,
     quat_to_R,
 )
 
 PI = np.pi
 SEED = 106
 S2 = np.sqrt(2.0) / 2.0
+IDENTITY = np.array([0.0, 0.0, 0.0, 1.0])
 
 
 def random_quat(rng):
@@ -41,14 +38,8 @@ def same_rotation(p, q, atol=1e-12):
 
 
 # ---------------------------------------------------------------------------
-# quat_identity, quat_normalize, quat_conjugate
+# quat_normalize, quat_conjugate
 # ---------------------------------------------------------------------------
-
-
-def test_algebra_identity_is_scalar_last_one():
-    q = quat_identity()
-    assert np.asarray(q).shape == (4,)
-    assert np.allclose(q, [0.0, 0.0, 0.0, 1.0])
 
 
 def test_algebra_normalize_gives_unit_length_and_keeps_direction():
@@ -98,14 +89,6 @@ def test_algebra_normalize_small_but_nonzero_quaternion():
     assert np.allclose(quat_normalize(q), q / np.linalg.norm(q), rtol=0.0, atol=1e-15)
 
 
-def test_algebra_identity_is_a_fresh_float_array_each_call():
-    a = quat_identity()
-    assert isinstance(a, np.ndarray) and a.dtype == np.float64
-    a[:3] = [0.1, 0.2, 0.3]  # an int array would silently truncate these to 0
-    assert np.allclose(a[:3], [0.1, 0.2, 0.3])
-    assert np.allclose(quat_identity(), [0.0, 0.0, 0.0, 1.0]), "identity is shared state"
-
-
 def test_algebra_conjugate_and_multiply_return_float_ndarrays():
     q = np.array([1.0, -2.0, 3.0, 4.0])
     before = q.copy()
@@ -133,8 +116,8 @@ def test_algebra_multiply_unit_rules_i_j_k():
 def test_algebra_multiply_identity_changes_nothing():
     rng = np.random.default_rng(SEED)
     q = random_quat(rng)
-    assert np.allclose(quat_multiply(q, quat_identity()), q)
-    assert np.allclose(quat_multiply(quat_identity(), q), q)
+    assert np.allclose(quat_multiply(q, IDENTITY), q)
+    assert np.allclose(quat_multiply(IDENTITY, q), q)
 
 
 def test_algebra_multiply_by_conjugate_gives_norm_squared():
@@ -163,7 +146,7 @@ def test_algebra_two_quarter_turns_make_a_third_turn_about_the_diagonal():
 
 
 # ---------------------------------------------------------------------------
-# quat_to_R and quat_rotate
+# quat_to_R
 # ---------------------------------------------------------------------------
 
 
@@ -208,92 +191,21 @@ def test_to_R_of_product_is_product_of_matrices():
         assert np.allclose(quat_to_R(quat_multiply(p, q)), quat_to_R(p) @ quat_to_R(q), atol=1e-12)
 
 
-def test_rotate_matches_matrix_and_keeps_length():
-    rng = np.random.default_rng(SEED)
-    for _ in range(50):
-        q, v = random_quat(rng), rng.normal(size=3)
-        out = quat_rotate(q, v)
-        assert np.asarray(out).shape == (3,)
-        assert np.allclose(out, quat_to_R(q) @ v, atol=1e-12)
-        assert np.isclose(np.linalg.norm(out), np.linalg.norm(v), atol=1e-12)
-
-
 def test_rotate_dvl_example_turned_left():
     # Turned 90 deg left, moving forward 0.5 m/s: that is +y in the pool.
-    assert np.allclose(quat_rotate([0.0, 0.0, S2, S2], [0.5, 0.0, 0.0]), [0.0, 0.5, 0.0], atol=1e-12)
+    assert np.allclose(quat_to_R([0.0, 0.0, S2, S2]) @ np.array([0.5, 0.0, 0.0]), [0.0, 0.5, 0.0], atol=1e-12)
 
 
 def test_to_R_normalizes_a_drifted_quaternion():
     rng = np.random.default_rng(SEED)
     q = random_quat(rng)
     assert np.allclose(quat_to_R(2.0 * q), quat_to_R(q), atol=1e-14)
-    assert is_rotation(quat_to_R(1.01 * q))
+    assert np.allclose(quat_to_R(1.01 * q) @ quat_to_R(1.01 * q).T, np.eye(3))
 
 
-def test_rotate_normalizes_a_drifted_quaternion():
-    rng = np.random.default_rng(SEED)
-    q, v = random_quat(rng), rng.normal(size=3)
-    assert np.isclose(np.linalg.norm(quat_rotate(3.0 * q, v)), np.linalg.norm(v), atol=1e-12)
-
-
-def test_to_R_and_rotate_reject_zero_quaternion():
+def test_to_R_rejects_zero_quaternion():
     with pytest.raises(ValueError):
         quat_to_R([0.0, 0.0, 0.0, 0.0])
-    with pytest.raises(ValueError):
-        quat_rotate([0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0])
-
-
-# ---------------------------------------------------------------------------
-# R_to_quat
-# ---------------------------------------------------------------------------
-
-
-def test_R_to_quat_round_trip_and_w_nonnegative():
-    rng = np.random.default_rng(SEED)
-    for _ in range(200):
-        q = random_quat(rng)
-        q2 = R_to_quat(Rotation.from_quat(q).as_matrix())
-        assert np.asarray(q2).shape == (4,)
-        assert np.isclose(np.linalg.norm(q2), 1.0, atol=1e-12)
-        assert q2[3] >= 0.0
-        assert same_rotation(q2, q, atol=1e-10)
-
-
-def test_R_to_quat_identity():
-    assert np.allclose(R_to_quat(np.eye(3)), [0.0, 0.0, 0.0, 1.0])
-
-
-@pytest.mark.parametrize("k", [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0]])
-def test_R_to_quat_half_turns(k):
-    # w = 0 for a half turn: dividing by 4w would blow up.
-    k = np.asarray(k) / np.linalg.norm(k)
-    R = 2.0 * np.outer(k, k) - np.eye(3)
-    q = R_to_quat(R)
-    assert not np.any(np.isnan(q)), "returned NaN"
-    assert np.isclose(q[3], 0.0, atol=1e-12)
-    assert same_rotation(q, np.append(k, 0.0), atol=1e-12)
-    assert np.allclose(quat_to_R(q), R, atol=1e-12)
-
-
-def test_R_to_quat_axis_cycling_matrix():
-    R = np.array([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
-    assert np.allclose(R_to_quat(R), [0.5, 0.5, 0.5, 0.5], atol=1e-12)
-
-
-@pytest.mark.parametrize("gap", [1e-2, 1e-3, 1e-5, 1e-7, 1e-9])
-def test_R_to_quat_keeps_full_precision_near_a_half_turn(gap):
-    # Just short of 180 deg, w is close to 0, so 1 + trace(R) = 4 w^2 is a
-    # cancellation of nearly equal numbers: the answer must come from the largest
-    # component instead.
-    rng = np.random.default_rng(SEED)
-    for _ in range(50):
-        k = rng.normal(size=3)
-        k /= np.linalg.norm(k)
-        rot = Rotation.from_rotvec((PI - gap) * k)
-        q2 = R_to_quat(rot.as_matrix())
-        assert np.isclose(np.linalg.norm(q2), 1.0, atol=1e-12)
-        assert same_rotation(q2, rot.as_quat(), atol=1e-12)
-        assert np.allclose(quat_to_R(q2), rot.as_matrix(), atol=1e-12)
 
 
 # ---------------------------------------------------------------------------

@@ -44,7 +44,7 @@ class EkfNode(Node):
             return self.get_parameter(name).value
 
         vehicle = os.path.join(get_package_share_directory("hsr_ekf"), "vehicle_model.yaml")
-        noise = param("accel_noise"), param("ang_accel_noise")
+        noise = param("accel_noise"), param("ang_accel_noise"), param("attitude_noise")
         process = {"hydro": lambda: HydroModel(load_params(vehicle), *noise),
                    "constant_velocity": lambda: ConstantVelocityModel(*noise)}[param("process_model")]()
         sensors = {"attitude": ImuAttitude(), "gyro": Gyro(), "dvl": Dvl(param("dvl_offset")),
@@ -99,14 +99,18 @@ class EkfNode(Node):
         self.measure("depth", msg.header.stamp, msg.pose.pose.position.z, variance)
 
     def on_thrusts(self, msg):
-        self.estimator.set_thrusts(seconds(msg.header.stamp), np.array(msg.thrusts))
+        if not self.estimator.set_thrusts(seconds(msg.header.stamp), np.array(msg.thrusts)):
+            self.get_logger().warn("thrusts not used", throttle_duration_sec=2.0)
 
     def on_set_pose(self, msg):
         q = msg.pose.pose.orientation
-        q = np.array([q.x, q.y, q.z, q.w])
+        q, p = np.array([q.x, q.y, q.z, q.w]), xyz(msg.pose.pose.position)
+        cov = np.array(msg.pose.covariance).reshape(6, 6)
+        if not np.any(q) or not np.all(np.isfinite([*q, *p, *cov.ravel()])):
+            self.get_logger().error("ignored a /set_pose without a valid pose")
+            return
         T = world_axes(q)
-        cov = T.T @ np.array(msg.pose.covariance).reshape(6, 6) @ T + 1e-6 * np.eye(6)
-        self.estimator.reset(self.now(), xyz(msg.pose.pose.position), q, cov)
+        self.estimator.reset(self.now(), p, q, T.T @ cov @ T + 1e-6 * np.eye(6))
 
     def on_timer(self):
         if self.estimator.ekf and self.now() - self.last_attitude > IMU_SILENCE:

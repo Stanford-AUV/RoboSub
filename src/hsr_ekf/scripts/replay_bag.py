@@ -7,6 +7,7 @@
 Feeds the messages to the node's own callbacks, so it tests what runs on the vehicle.
 Errors are against /odometry/ground_truth (simulator only). Without it, only the final
 positions are printed. Writes nothing and publishes nothing.
+The node's timer, which publishes when the IMU is silent, is not replayed.
 """
 import argparse
 import os
@@ -76,6 +77,13 @@ def errors(truth, estimate):
             "v m/s": rms(estimate[:, 8:11] - near[:, 8:11]), "w rad/s": rms(estimate[:, 11:] - near[:, 11:])}
 
 
+def number(text):
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("bag")
@@ -83,7 +91,7 @@ def main():
     parser.add_argument("--drop", nargs=3, metavar=("TOPIC", "FROM", "TO"), help="ignore a topic for a while, s")
     args = parser.parse_args()
     drop = args.drop and (args.drop[0], float(args.drop[1]), float(args.drop[2]))
-    overrides = {k: yaml.safe_load(v) for k, v in (item.split("=", 1) for item in args.set)}
+    overrides = {k: number(v) for k, v in (item.split("=", 1) for item in args.set)}
 
     rclpy.init()
     rows, nis = replay(args.bag, overrides, drop)
