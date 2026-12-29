@@ -2,6 +2,7 @@
 
   python3 src/hsr_ekf/scripts/replay_bag.py BAG
   python3 src/hsr_ekf/scripts/replay_bag.py BAG --set process_model=constant_velocity
+  python3 src/hsr_ekf/scripts/replay_bag.py BAG --set "dvl_offset=[-0.125, 0.0, -0.13]"    # simulator's DVL
   python3 src/hsr_ekf/scripts/replay_bag.py BAG --drop /velocity 20 30    # DVL lost from 20 s to 30 s
 
 Feeds the messages to the node's own callbacks, so it tests what runs on the vehicle.
@@ -77,11 +78,11 @@ def errors(truth, estimate):
             "v m/s": rms(estimate[:, 8:11] - near[:, 8:11]), "w rad/s": rms(estimate[:, 11:] - near[:, 11:])}
 
 
-def number(text):
+def value(text):
     try:
         return float(text)
     except ValueError:
-        return text
+        return yaml.safe_load(text)
 
 
 def main():
@@ -91,7 +92,7 @@ def main():
     parser.add_argument("--drop", nargs=3, metavar=("TOPIC", "FROM", "TO"), help="ignore a topic for a while, s")
     args = parser.parse_args()
     drop = args.drop and (args.drop[0], float(args.drop[1]), float(args.drop[2]))
-    overrides = {k: number(v) for k, v in (item.split("=", 1) for item in args.set)}
+    overrides = {k: value(v) for k, v in (item.split("=", 1) for item in args.set)}
 
     rclpy.init()
     rows, nis = replay(args.bag, overrides, drop)

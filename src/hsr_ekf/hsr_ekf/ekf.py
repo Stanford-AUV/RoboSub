@@ -21,9 +21,13 @@ class ErrorStateEKF:
         self.x = self.process.step(self.x, tau, dt)
         self.P = _symmetric(Phi @ self.P @ Phi.T + self.process.noise(dt))
 
-    def update(self, sensor, z, variance, gated=True):
-        """Correct with reading z and its noise variance per axis. Returns (accepted, nis); a rejected reading changes nothing."""
-        y, H, R = sensor.linearize(self.x, z, variance)
+    def update(self, sensor, z, variance, gated=True, at=None):
+        """Correct with reading z and its noise variance per axis.
+
+        ``at`` is the state when z was measured, if that is not now. Returns (accepted, nis);
+        a rejected reading changes nothing.
+        """
+        y, H, R = sensor.linearize(self.x if at is None else at, z, variance)
         HP = H @ self.P
         S = HP @ H.T + R
         nis = float(y @ np.linalg.solve(S, y))

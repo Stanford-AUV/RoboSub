@@ -11,7 +11,8 @@ from hsr_ekf.dynamics import load_thrusters
 from hsr_ekf.estimator import JUMPS_TO_RESET, Estimator
 from hsr_ekf.measurements import Depth, Dvl, Gyro, ImuAttitude
 from hsr_ekf.process import HydroModel
-from hsr_ekf.state import DV, P, V, state_minus
+from hsr_ekf.quaternions import quat_exp
+from hsr_ekf.state import DTH, DV, P, V, W, state_minus
 
 FILTER = os.path.join(os.path.dirname(CONFIG), "filter.yaml")
 LEVEL = np.array([0.0, 0, 0, 1])
@@ -68,6 +69,17 @@ def test_late_reading_is_used_if_recent_and_dropped_if_old(est):
     before = est.ekf.x.copy()
     assert not est.measure("depth", 10.2, 0.0, 0.001)
     assert np.array_equal(est.ekf.x, before) and est.time == 10.5
+
+
+def test_late_attitude_is_compared_with_the_attitude_it_measured(est):
+    """The attitude arrives 20 ms after the gyro while the vehicle spins at 3 rad/s."""
+    est.ekf.x[W] = [0, 0, 3]
+    for i in range(1, 100):
+        t = 10 + 0.01 * i
+        est.measure("gyro", t, np.array([0.0, 0, 3]), np.full(3, 1e-4))
+        late = quat_exp(np.array([0, 0, 3 * (t - 0.02 - 10)]))
+        assert est.measure("attitude", t - 0.02, late, np.full(3, 1e-6))
+    assert np.abs(state_minus(est.ekf.x, make_state(rotvec=(0, 0, 3 * 0.99)))[DTH]).max() < 0.002
 
 
 @pytest.mark.parametrize("bad", [np.nan, np.inf])

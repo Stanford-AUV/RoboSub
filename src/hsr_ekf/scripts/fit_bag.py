@@ -7,8 +7,8 @@ BAG:FROM:TO uses only those seconds of a bag. Needs /thrusts, /velocity, /imu/or
 /imu/angular_velocity, from runs that move on every axis at several speeds. Leave out any time
 someone is touching the vehicle: a push is a force the fit cannot see.
 
-The result depends on the DVL's delay. If it is not known, try several values of --dvl-delay
-and keep the one with the smallest misfit. Uses the raw DVL and gyro, not a filter's output, so
+The result depends strongly on the DVL's delay and position. If they are not known, try several
+values and keep those with the smallest misfit. Uses the raw DVL and gyro, not a filter's output, so
 no filter's assumptions leak in. Compare each value with its standard error before copying it to
 config/vehicle_model.yaml.
 """
@@ -69,12 +69,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("bags", nargs="+", metavar="BAG[:FROM:TO]")
     parser.add_argument("--dvl-delay", type=float, default=0.0, help="age of a DVL reading at its stamp, s")
+    parser.add_argument("--dvl-offset", type=float, nargs=3, metavar=("X", "Y", "Z"),
+                        help="DVL position from base_link, m; default from filter.yaml")
     parser.add_argument("--window", type=float, default=1.0, help="integration window, s")
     args = parser.parse_args()
 
     params = load_params(VEHICLE)
     with open(os.path.join(CONFIG, "filter.yaml")) as f:
-        offset = yaml.safe_load(f)["/**"]["ros__parameters"]["dvl_offset"]
+        offset = args.dvl_offset or yaml.safe_load(f)["/**"]["ros__parameters"]["dvl_offset"]
     data = [s for spec in args.bags for s in segments(spec, args.dvl_delay, *load_thrusters(VEHICLE), offset)]
     result = fit(params, data, args.window)
     current = np.concatenate([params.added_mass, params.linear_drag, params.quadratic_drag,

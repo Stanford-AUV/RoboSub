@@ -74,13 +74,16 @@ class Estimator:
     def measure(self, name, t, z, variance):
         """Use one reading and its variance per axis. Returns True if it changed the estimate.
 
-        A slightly late reading is applied to the current estimate.
+        A slightly late reading is compared with the estimate stepped back to its time, and the
+        correction is applied to the current estimate.
         """
         if self.ekf is None or not np.all(np.isfinite(np.append(z, variance))) or not self.predict_to(t):
             return False
         sensor = self.sensors[name]
         since = self._rejecting_since.get(name, t)
-        accepted, self.nis[name] = self.ekf.update(sensor, z, variance, gated=t - since <= MAX_REJECTING)
+        late = self.time - t
+        then = self.process.step(self.ekf.x, self.tau, -late) if late > 0 else None
+        accepted, self.nis[name] = self.ekf.update(sensor, z, variance, t - since <= MAX_REJECTING, then)
         if self.nis[name] <= sensor.gate:
             self._rejecting_since.pop(name, None)
         else:
