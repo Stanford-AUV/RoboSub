@@ -31,3 +31,7 @@ thrusters:
   - [0.115, -0.165, -0.0925, 0, 0, -1]
   - [-0.115, 0.165, -0.0925, 0, 0, -1]
   - [-0.115, -0.165, -0.0925, 0, 0, -1]
+
+# What one thruster can deliver, kgf: arduino.py clips the PWM to 1250-1750, converted with
+# hardware/utils/thrusters.py at the 14.8 V it assumes.
+thrust_limits: [-1.81, 1.94]

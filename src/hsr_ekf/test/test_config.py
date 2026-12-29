@@ -1,12 +1,15 @@
 """config/vehicle_model.yaml must describe the simulator's vehicle and the real thrusters."""
 import os
 import re
+import sys
 import xml.etree.ElementTree as ET
 
 import numpy as np
 import yaml
 from conftest import CONFIG, HERE
 from scipy.spatial.transform import Rotation
+
+from hsr_ekf.dynamics import load_thrusters
 
 SRC = os.path.join(HERE, "..", "..")
 MODELS = os.path.join(SRC, "simulation", "simulation", "models")
@@ -68,3 +71,28 @@ def test_thrusters_match_the_allocator_except_the_zeroed_heights():
     assert np.all(theirs[:4, 2] == 0), "allocator heights changed; revisit vehicle_model.yaml"
     theirs[:4, 2] = 0.0925
     assert np.allclose(ours, theirs)
+
+
+def test_thrust_limits_match_the_pwm_clip():
+    sys.path.insert(0, os.path.join(SRC, "hardware"))
+    from hardware.utils.thrusters import thrust_to_pwm
+
+    _, (low, high) = load_thrusters(CONFIG)
+    assert abs(thrust_to_pwm(low) - 1250) <= 1
+    assert abs(thrust_to_pwm(high) - 1750) <= 1
+
+
+def test_thruster_map_agrees_with_the_allocator_on_force_and_yaw():
+    """Only the torque from the zeroed heights (roll, pitch from thrusters 0-3) may differ."""
+    B, _ = load_thrusters(CONFIG)
+    forward = B @ [-1, 1, -1, 1, 0, 0, 0, 0]
+    assert np.allclose(forward[[1, 2, 3, 5]], 0, atol=1e-9)
+    assert np.isclose(forward[4], 0.0925 * forward[0])
+    assert np.allclose((B @ [0, 0, 0, 0, 1, 1, 1, 1])[[0, 1, 3, 4, 5]], 0, atol=1e-9)
+
+
+def test_dvl_offset_matches_the_dvl_driver():
+    with open(os.path.join(HERE, "..", "config", "filter.yaml")) as f:
+        ours = yaml.safe_load(f)["/**"]["ros__parameters"]["dvl_offset"]
+    with open(os.path.join(SRC, "hardware", "hardware", "sensors.yaml")) as f:
+        assert ours == yaml.safe_load(f)["dvl_0"]["sensor_pos_in_base"]

@@ -7,10 +7,9 @@ from .base import Measurement
 class Gyro(Measurement):
     """Body rates, rad/s. Bias is not estimated."""
 
-    def __init__(self, variance):
-        self.R = np.diag(np.broadcast_to(variance, 3).astype(float))
+    def __init__(self):
         self.H = np.zeros((3, 12))
         self.H[:, DW] = np.eye(3)
 
-    def linearize(self, x, z):
-        return z - x[W], self.H, self.R
+    def linearize(self, x, z, variance):
+        return z - x[W], self.H, np.diag(variance)

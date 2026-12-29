@@ -12,11 +12,10 @@ class ImuAttitude(Measurement):
     lives: tilt is held by gravity, heading by nothing. It is turned into the body frame.
     """
 
-    def __init__(self, variance):
-        self.variance = np.broadcast_to(variance, 3).astype(float)
+    def __init__(self):
         self.H = np.zeros((3, 12))
         self.H[:, DTH] = np.eye(3)
 
-    def linearize(self, x, z):
+    def linearize(self, x, z, variance):
         R = quat_to_R(x[Q])
-        return quat_error(x[Q], z), self.H, (R.T * self.variance) @ R
+        return quat_error(x[Q], z), self.H, (R.T * variance) @ R

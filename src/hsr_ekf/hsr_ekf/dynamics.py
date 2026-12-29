@@ -58,6 +58,16 @@ def load_params(path):
     return VehicleParams(**values)
 
 
+def load_thrusters(path):
+    """The 6x8 map from thrusts (kgf) to body wrench (N, N m), and the thrust limits (kgf)."""
+    with open(path) as f:
+        data = yaml.safe_load(f)
+    rows = np.array(data["thrusters"], dtype=float)
+    position, direction = rows[:, :3], rows[:, 3:]
+    direction = direction / np.linalg.norm(direction, axis=1, keepdims=True)
+    return GRAVITY * np.hstack([direction, np.cross(position, direction)]).T, tuple(data["thrust_limits"])
+
+
 def rigid_body_mass(p):
     """Rigid-body mass matrix about the body origin."""
     M = np.zeros((6, 6))

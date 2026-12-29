@@ -1,0 +1,25 @@
+# Settings of the hsr_ekf node. The vehicle itself is in vehicle_model.yaml.
+/**:
+  ros__parameters:
+    # hydro: predict with the equation of motion. constant_velocity: ignore thrust.
+    process_model: hydro
+
+    # White-noise density of the acceleration the model misses: about 2 s^2 T for an error
+    # of size s that lasts T seconds.
+    accel_noise: 0.04       # m^2/s^3, s = 0.2 m/s^2 for 0.5 s
+    ang_accel_noise: 0.05   # rad^2/s^3, s = 0.3 rad/s^2 for 0.3 s
+
+    # Readings carry their own variance (hardware/sensors.yaml). These are the smallest
+    # values believed: dvl.py squares one error reading, which can come out near zero.
+    min_dvl_variance: 0.01      # (m/s)^2
+    min_depth_variance: 0.001   # m^2
+    gyro_variance: 1.0e-4       # (rad/s)^2; the message carries none
+
+    # Sensor positions from base_link, m. dvl matches hardware/sensors.yaml.
+    dvl_offset: [-0.125, 0.0, -0.03]
+    depth_offset: [0.0, 0.0, 0.0]   # pressure port not measured yet
+
+    # Standard deviations of the first estimate. x and y start at the origin by definition.
+    initial_std: [0.001, 0.001, 1.0,  0.05, 0.05, 0.2,  0.3, 0.3, 0.3,  0.3, 0.3, 0.3]
+
+    publish_tf: false   # localization.py sets this when the node owns odom -> base_link
