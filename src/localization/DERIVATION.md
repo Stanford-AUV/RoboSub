@@ -112,13 +112,23 @@ S(\delta\nu)\pi = \begin{bmatrix} 0 & -[a]_\times \\ -[a]_\times & -[b]_\times\e
 
 ## 5. Discretization
 
-The state is integrated with one RK4 step. The error covariance uses
+Write Sections 2 and 3 as $\dot x = f(x, \tau)$ and Section 4 as $\delta\dot x = F\delta x$, with
+
+```math
+F = \begin{bmatrix} 0 & -R[v]_\times & R & 0 \\ 0 & -[\omega]_\times & 0 & I \\ 0 & \partial\dot\nu/\partial\delta\theta & \partial\dot\nu/\partial v & \partial\dot\nu/\partial\omega \end{bmatrix}
+```
+
+The bottom row is the $\delta\dot\nu$ equation of Section 4 split by column. One prediction step is
+
+```math
+x \leftarrow \mathrm{RK4}(f, x, \tau, \Delta t), \qquad P \leftarrow \Phi P\Phi^T + Q_d
+```
 
 ```math
 \Phi = I + F\,\Delta t, \qquad Q_d = \mathrm{diag}(0,\,q_\theta,\,q_a,\,q_\alpha)\,\Delta t
 ```
 
-with steps of at most 0.02 s. $\Phi$ is wrong by about $(F\Delta t)^2/2$. $Q_d$ leaves out the
+with $F$ taken at the state before the step, and steps of at most 0.02 s. $\Phi$ is wrong by about $(F\Delta t)^2/2$. $Q_d$ leaves out the
 correlation between velocity and position noise inside one step; $\Phi$ carries it across steps.
 
 $q_a$ and $q_\alpha$ stand for forces the model misses. An acceleration error of size $s$ that lasts
