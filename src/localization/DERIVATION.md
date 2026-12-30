@@ -159,7 +159,12 @@ A reading is rejected when $y^TS^{-1}y > 25$, the same 5-sigma limit as `ekf.yam
 sensor has been rejected for 0.5 s, its readings are used without the check until one passes it, so a wrong
 estimate cannot lock out a right sensor.
 
-`ekf.py`.
+**Late readings.** A reading up to 0.1 s late describes where the vehicle was, not where it is. The
+state is stepped back to the reading's time with the same process model, $y$ and $H$ are computed there, and
+the correction is applied to the current state. This ignores how the error changes over the delay, at most
+$F \cdot 0.1$ s. Older readings are dropped.
+
+`ekf.py`, `estimator.py: measure`.
 
 ## 7. Sensors
 
@@ -255,6 +260,7 @@ Standard errors come from a jackknife over blocks of time.
 | RK4 beats Euler over a 60 s turn | `test_process.py` |
 | $P$ stays symmetric and positive definite for 10,000 steps | `test_ekf.py` |
 | The filter's error matches the $P$ it reports (NEES) | `test_ekf.py` |
+| A late attitude reading is compared with the attitude it measured | `test_estimator.py` |
 | DVL reads a sideways velocity when yawing in place | `test_measurements.py` |
 | Known coefficients are recovered from synthetic motion | `test_identify.py` |
 | A wrong centre of gravity, unit or missing thrust does not overrule the DVL | `test_estimator.py` |
