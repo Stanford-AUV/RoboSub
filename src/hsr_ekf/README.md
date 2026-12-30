@@ -114,11 +114,12 @@ In run 3 the final position error was larger with hsr: 0.35 m against 0.17 m.
 the mission; the others were stopped by a time limit at 96 s and 72 s.
 
 - **Yaw control.** With the stock filter in charge the vehicle starts spinning after its first turn. With `hsr_ekf` in charge it
-  does not. Likely reason: the stock filter gets no gyro, so its body rates, which the PID damps with, are wrong.
+  does not. A stock-only run with the computer otherwise idle did the same. Likely reason: the stock filter gets no gyro, so its body rates, which the PID damps with, are wrong.
 - **DVL lost for 10 s** (replayed, 10 outages): the position error grows by 0.005 to 0.23 m with the hydrodynamic model, and by 0.7 to 3.2 m
   with `process_model: constant_velocity`.
-- **Coefficient fit** from 148 s of simulated motion, using the simulator's true DVL position: added mass -2.6, -24.2, -23.7 kg on
-  surge, sway and heave, against -2.4, -24.2, -24.2 in the simulator. Quadratic drag came out within 15 % on those axes.
+- **Coefficient fit** (`fit_bag.py`, 147 s of simulated motion, the simulator's true DVL position): added mass -1.6, -22.7, -22.4 kg on
+  surge, sway and heave, against -2.4, -24.2, -24.2 in the simulator. Quadratic drag came out within 13 % on those axes. Sway and heave added mass
+  are off by about three standard errors, so real errors are larger than the printed ones. Linear drag and roll drag were not determined.
 - **NIS is far below ideal** for attitude, gyro and DVL (0.3 or less, ideal 3): the noise settings are cautious for the simulator. Retune on a vehicle bag.
 
 The simulator mounts the DVL lower than `filter.yaml` says. Pass its position when replaying or fitting a simulator bag:

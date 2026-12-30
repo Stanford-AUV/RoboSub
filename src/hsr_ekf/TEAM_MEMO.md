@@ -58,7 +58,7 @@ It needs the DVL's delay (Hardware 4) and position (Hardware 2). In simulation, 
    planning already has the second derivative.
 
 9. **In the simulator, the vehicle spins after its first turn when the stock filter is in charge.** The stock filter gets no gyro, and its
-   body-rate error was about 1.5 rad/s in the two complete runs. The PID damps with that rate, which is the likely cause. It does not happen with `hsr_ekf`
+   body-rate error was 1.3 to 1.6 rad/s in three complete runs. The PID damps with that rate, which is the likely cause. It does not happen with `hsr_ekf`
    in charge. Does the real vehicle do this? If so, adding `/imu/angular_velocity` to `ekf.yaml` is worth trying.
 
 ## Hardware
