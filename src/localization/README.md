@@ -101,4 +101,8 @@ fixes it is exported by `launch_sub.sh` and `run_experiment.sh`.
 
 [`hsr_ekf`](../hsr_ekf/README.md) is an alternative filter that predicts with the vehicle's
 hydrodynamics. `ros2 launch main localization.py estimator:=stock|shadow|hsr` chooses which filter
-runs; the default is `stock`, described above. Its mathematics is in [`DERIVATION.md`](DERIVATION.md).
+runs; the default is `stock`, described above.
+
+**The written derivation is in [`DERIVATION.md`](DERIVATION.md)**: kinematics, dynamics, Jacobians, the EKF
+predict and update equations, sensor models, control laws, and the test that checks each claim. A one-page version is in
+[The filter in equations](../hsr_ekf/README.md#the-filter-in-equations).
