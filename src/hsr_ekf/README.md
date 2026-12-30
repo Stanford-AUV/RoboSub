@@ -3,13 +3,58 @@
 **Build type:** `ament_python` · **Status:** tested offline and in the simulator, never in the pool.
 The stock `robot_localization` filter is still the default.
 
-A quaternion error-state EKF that predicts with the vehicle's equation of motion and the thrust
-being applied, instead of assuming constant velocity. It can run beside the stock filter or replace it. The
-package also has a tool that fits the vehicle's coefficients to a bag, and control laws that use
-the same model (not connected to the vehicle).
+- [Summary](#summary)
+- [`DERIVATION.md`](../localization/DERIVATION.md): the mathematics
+- [Run](#run), [interface](#ekf_node-interface), [files](#files), [tuning](#tuning), [tests](#tests)
+- [Simulator results](#simulator-results)
+- [`TEAM_MEMO.md`](TEAM_MEMO.md): what the project needs from each subteam
 
-The mathematics is in [`DERIVATION.md`](../localization/DERIVATION.md). What the project needs from
-other subteams is in [`TEAM_MEMO.md`](TEAM_MEMO.md).
+## Summary
+
+*30 December 2026*
+
+We built a new filter that estimates where the sub is and how it is moving. In the simulator it is
+clearly more accurate than the one we use now. It has not been tested on the real sub, so the current
+filter stays the default.
+
+**What is different.** The current filter assumes the sub keeps moving the way it was just moving. The
+new one knows the thrust being applied and how water pushes back, so it can predict the motion. It also
+uses the gyro, which the current filter does not.
+
+**What we built**
+
+- The filter, which can run beside the current one or replace it.
+- A tool that works out the sub's drag and added mass (the water it has to push along) from a recording.
+- A tool that replays a recording through the filter, and scores it when the true position is known.
+- Control laws that use the same physics. These are not connected to the sub.
+- The full derivation and 139 passing tests.
+
+**What we saw in the simulator**
+
+- Position error over two full missions was 0.21 and 0.27 m, against 0.79 and 1.11 m for the current filter.
+- When the DVL (the speed sensor) cut out for 10 seconds, the new filter gained at most 0.23 m of error.
+  Without the physics, it gained 0.7 to 3.2 m.
+- With the current filter in charge, the simulated sub started spinning after its first turn. With the new
+  one, it did not.
+
+These numbers are optimistic, because the filter uses the simulator's own values for the sub.
+
+**Problems we fixed**
+
+- Two Gazebo bugs were making the simulated sub move wrongly.
+- Our filter was rejecting slightly late sensor readings during fast turns.
+
+**What still needs doing**
+
+- **Real numbers for the sub:** mass, centre of gravity, centre of buoyancy and exact DVL position. We are
+  using the simulator's guesses for now.
+- **Real data:** the filter has never run on a pool recording or on the Orin.
+- **Safety fix by Controls:** if the PID or thrust allocator crashes, the motors keep running at their last
+  command. We found this by reading the code.
+- **Review:** the math and code need a team check before merging to `main`.
+
+**Next step.** Run the new filter beside the current one in the pool, without letting it control anything,
+and compare the two.
 
 ## Run
 
