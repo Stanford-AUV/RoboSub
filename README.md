@@ -20,6 +20,7 @@ to, and its entry points.
 | **msgs** | [src/msgs/README.md](src/msgs/README.md) | Every custom `.msg` / `.srv`. No nodes — all other packages depend on it. |
 | **hardware** | [src/hardware/README.md](src/hardware/README.md) | Everything that touches a device: IMU, DVL, depth, hydrophones, Teensy serial, thruster PWM, and the run dashboard. |
 | **localization** | [src/localization/README.md](src/localization/README.md) | Config home for the external `robot_localization` EKF. Not a colcon package. |
+| **hsr_ekf** | [src/hsr_ekf/README.md](src/hsr_ekf/README.md) | Alternative EKF that predicts with the vehicle's hydrodynamics. Off by default; `estimator:=shadow` runs it beside the stock filter. |
 | **control** | [src/control/README.md](src/control/README.md) | Pose setpoint → PID → body wrench → per-thruster thrust allocation. |
 | **planning** | [src/planning/README.md](src/planning/README.md) | Mission YAML → offline bake → 60 Hz pose setpoints, with branch decisions and actuator triggers. |
 | **perception** | [src/perception/README.md](src/perception/README.md) | OAK / RealSense drivers, aligned depth, YOLO detection → world-frame object goals, bottom-line heading correction. |

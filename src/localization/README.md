@@ -96,3 +96,9 @@ fixes it is exported by `launch_sub.sh` and `run_experiment.sh`.
 `localization/nodes/object_localization.py` is an empty stub (a `Node` subclass whose
 `__init__` is `pass`). Object localization actually lives in
 [`perception/object_world_localizer`](../perception/README.md).
+
+## `hsr_ekf`
+
+[`hsr_ekf`](../hsr_ekf/README.md) is an alternative filter that predicts with the vehicle's
+hydrodynamics. `ros2 launch main localization.py estimator:=stock|shadow|hsr` chooses which filter
+runs; the default is `stock`, described above. Its mathematics is in [`DERIVATION.md`](DERIVATION.md).
