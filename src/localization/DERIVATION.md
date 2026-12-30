@@ -8,14 +8,14 @@ function that implements it and the test that checks it. **Draft for team review
 | Symbol | Meaning | Frame | Units |
 |---|---|---|---|
 | $p$ | position of `base_link` in `odom` | world | m |
-| $q$, $R = R(q)$ | attitude, scalar-last $[x,y,z,w]$; $v_{world} = R\,v_{body}$ | body to world | – |
+| $q$, $R = R(q)$ | attitude, scalar-last $[x,y,z,w]$; $v_{world} = Rv_{body}$ | body to world | – |
 | $v$, $\omega$ | linear and angular velocity | body | m/s, rad/s |
 | $\nu = [v;\omega]$ | body velocity | body | |
 | $\tau = [f;m]$ | thruster force and torque about `base_link` | body | N, N m |
 | $\delta\theta$ | attitude error, $q_{true} = q \otimes \mathrm{Exp}(\delta\theta)$ | body | rad |
 
 Both frames are x forward, y left, **z up** (REP-103). Fossen's book uses z down, so its
-restoring terms have the opposite sign. $[a]_\times$ is the matrix with $[a]_\times b = a \times b$,
+restoring terms have the opposite sign. $`[a]_\times`$ is the matrix with $`[a]_\times b = a \times b`$,
 and $u = R^T e_3$ is world "up" seen from the body.
 
 State $x = [p, q, v, \omega]$ has 13 numbers. The error state
@@ -24,19 +24,25 @@ three degrees of freedom. The covariance $P$ is 12×12 and describes $\delta x$.
 
 ## 2. Kinematics
 
-$$\dot p = R\,v, \qquad \dot q = \tfrac12\, q \otimes [\omega; 0]$$
+```math
+\dot p = R\,v, \qquad \dot q = \tfrac12\, q \otimes [\omega; 0]
+```
 
 `process.py: _derivative`.
 
 ## 3. Equation of motion
 
-$$M\dot\nu + C(\nu)\nu + D(\nu)\nu + g(q) = \tau$$
+```math
+M\dot\nu + C(\nu)\nu + D(\nu)\nu + g(q) = \tau
+```
 
 `dynamics.py: Dynamics`.
 
 **Inertia.** $M = M_{RB} + M_A$, with $M_A = -\mathrm{diag}(X_{\dot u}, \dots, N_{\dot r})$ and
 
-$$M_{RB} = \begin{bmatrix} mI & -m[r_g]_\times \\ m[r_g]_\times & I_b \end{bmatrix}$$
+```math
+M_{RB} = \begin{bmatrix} mI & -m[r_g]_\times \\ m[r_g]_\times & I_b \end{bmatrix}
+```
 
 where $I_b$ is about `base_link`, not about the centre of gravity.
 
@@ -44,27 +50,31 @@ where $I_b$ is about `base_link`, not about the centre of gravity.
 turns at $\omega$ and moves at $v$ gives $\dot a + \omega\times a = f$ and
 $\dot b + \omega\times b + v\times a = m$. So
 
-$$C(\nu)\nu = S(\nu)M\nu, \qquad
-S(\nu) = \begin{bmatrix} [\omega]_\times & 0 \\ [v]_\times & [\omega]_\times \end{bmatrix}$$
+```math
+C(\nu)\nu = S(\nu)M\nu, \qquad
+S(\nu) = \begin{bmatrix} [\omega]_\times & 0 \\ {}[v]_\times & [\omega]_\times \end{bmatrix}
+```
 
 This holds for any symmetric $M$, so one expression covers the rigid body and the added mass. It
 does no work: $\nu^T S M\nu = v\cdot(\omega\times a) + \omega\cdot(v\times a) = 0$.
 
-**Drag.** $D(\nu)\nu = -(d_1 + d_2|\nu|)\,\nu$ per axis, with Fossen's negative coefficients
+**Drag.** $D(\nu)\nu = -(d_1 + d_2|\nu|)\nu$ per axis, with Fossen's negative coefficients
 $d_1, d_2$. On the left side it has the sign of $\nu$, so it opposes motion.
 
 **Weight and buoyancy.** Weight is $-W u$ at $r_g$ and buoyancy is $+B u$ at $r_b$. Moved to the
 left side:
 
-$$g(q) = \begin{bmatrix} (W-B)\,u \\ (W r_g - B r_b)\times u \end{bmatrix}$$
+```math
+g(q) = \begin{bmatrix} (W-B)\,u \\ (W r_g - B r_b)\times u \end{bmatrix}
+```
 
 The vehicle floats, so $W - B < 0$, and holding depth needs $\tau_z = W - B < 0$: thrust
 **down**. The bag note in `pid.yaml` (about −0.54 on z to hold depth) has this sign. The torque
 is zero when level and turns the vehicle upright when the centre of gravity is below the centre of
 buoyancy.
 
-**Thrusters.** $\tau = 9.80665\,B\,\mathrm{clip}(T)$, where $T$ is `/thrusts` in kgf and column $i$
-of $B$ is $[d_i;\ r_i\times d_i]$. $B$ uses the mounted thruster heights.
+**Thrusters.** $\tau = 9.80665 \cdot B \cdot \mathrm{clip}(T)$, where $T$ is `/thrusts` in kgf and column $i$
+of $B$ is $[d_i; r_i\times d_i]$. $B$ uses the mounted thruster heights.
 [`thrusters.yaml`](../hardware/hardware/thrusters.yaml) sets the heights of thrusters 0–3 to zero to
 stop the allocator from counter-pitching, so surge really applies a pitch torque of 0.0925 m times
 the force.
@@ -74,17 +84,29 @@ the force.
 Substitute $x_{true} = x \oplus \delta x$ and keep first-order terms, with
 $R(I + [\delta\theta]_\times)$ for the true rotation:
 
-$$\delta\dot p = -R[v]_\times\,\delta\theta + R\,\delta v, \qquad
-\delta\dot\theta = -[\omega]_\times\,\delta\theta + \delta\omega$$
+```math
+\delta\dot p = -R[v]_\times\,\delta\theta + R\,\delta v, \qquad
+\delta\dot\theta = -[\omega]_\times\,\delta\theta + \delta\omega
+```
 
-$$\delta\dot\nu = -M^{-1}\frac{\partial g}{\partial\delta\theta}\,\delta\theta
- - M^{-1}\left(\frac{\partial(C\nu)}{\partial\nu} + \frac{\partial(D\nu)}{\partial\nu}\right)\delta\nu$$
+```math
+\delta\dot\nu = -M^{-1}\frac{\partial g}{\partial\delta\theta}\,\delta\theta
+ - M^{-1}\left(\frac{\partial(C\nu)}{\partial\nu} + \frac{\partial(D\nu)}{\partial\nu}\right)\delta\nu
+```
 
-- Restoring: $\delta u = [u]_\times\delta\theta$, so
-  $\partial g/\partial\delta\theta = \begin{bmatrix}(W-B)[u]_\times \\ [W r_g - B r_b]_\times [u]_\times\end{bmatrix}$.
-- Coriolis: $S(\nu)M\,\delta\nu + S(\delta\nu)M\nu$, and
-  $S(\delta\nu)\pi = \begin{bmatrix} 0 & -[a]_\times \\ -[a]_\times & -[b]_\times\end{bmatrix}\delta\nu$.
-- Drag: $\partial(\nu|\nu|)/\partial\nu = 2|\nu|$, which is continuous, so $\nu = 0$ is not special.
+**Restoring.** $\delta u = [u]_\times\delta\theta$, so
+
+```math
+\frac{\partial g}{\partial\delta\theta} = \begin{bmatrix}(W-B)[u]_\times \\ {}[W r_g - B r_b]_\times [u]_\times\end{bmatrix}
+```
+
+**Coriolis.** $S(\nu)M\delta\nu + S(\delta\nu)M\nu$, and
+
+```math
+S(\delta\nu)\pi = \begin{bmatrix} 0 & -[a]_\times \\ -[a]_\times & -[b]_\times\end{bmatrix}\delta\nu
+```
+
+**Drag.** $\partial(\nu|\nu|)/\partial\nu = 2|\nu|$, which is continuous, so $\nu = 0$ is not special.
 
 `dynamics.py: jacobians`, `process.py: error_jacobian`.
 
@@ -92,7 +114,9 @@ $$\delta\dot\nu = -M^{-1}\frac{\partial g}{\partial\delta\theta}\,\delta\theta
 
 The state is integrated with one RK4 step. The error covariance uses
 
-$$\Phi = I + F\,\Delta t, \qquad Q_d = \mathrm{diag}(0,\,q_\theta,\,q_a,\,q_\alpha)\,\Delta t$$
+```math
+\Phi = I + F\,\Delta t, \qquad Q_d = \mathrm{diag}(0,\,q_\theta,\,q_a,\,q_\alpha)\,\Delta t
+```
 
 with steps of at most 0.02 s. $\Phi$ is wrong by about $(F\Delta t)^2/2$. $Q_d$ leaves out the
 correlation between velocity and position noise inside one step; $\Phi$ carries it across steps.
@@ -109,9 +133,13 @@ gyro bias, which is not estimated; it lets the IMU attitude correct it within a 
 For a reading $z$ with noise covariance $\mathcal R$, innovation $y$ (reading minus prediction) and
 $H = \partial(\text{prediction})/\partial\delta x$:
 
-$$S = HPH^T + \mathcal R,\quad K = PH^TS^{-1},\quad \delta x = Ky,\quad x \leftarrow x\oplus\delta x$$
+```math
+S = HPH^T + \mathcal R,\quad K = PH^TS^{-1},\quad \delta x = Ky,\quad x \leftarrow x\oplus\delta x
+```
 
-$$P \leftarrow G\left[(I-KH)P(I-KH)^T + K\mathcal RK^T\right]G^T$$
+```math
+P \leftarrow G\left[(I-KH)P(I-KH)^T + K\mathcal RK^T\right]G^T
+```
 
 The bracket is the Joseph form, which stays positive definite under rounding. $G$ is the identity
 except $G_{\theta\theta} = I - \tfrac12[\delta\theta]_\times$: after the correction, the attitude error is
@@ -144,21 +172,31 @@ motion $p_d, v_d, a_d, \omega_d, \alpha_d$ is in the **world** frame; $\tau$ is 
 **Tier 1, feedforward** added to the PID: put the desired motion through the equation of motion.
 A world vector seen from the turning body also changes because the body turns:
 
-$$v_r = R^Tv_d,\quad \dot v_r = R^Ta_d - \omega\times v_r,\quad
-\omega_r = R^T\omega_d,\quad \dot\omega_r = R^T\alpha_d - \omega\times\omega_r$$
+```math
+v_r = R^Tv_d,\quad \dot v_r = R^Ta_d - \omega\times v_r,\quad
+\omega_r = R^T\omega_d,\quad \dot\omega_r = R^T\alpha_d - \omega\times\omega_r
+```
 
-$$\tau_{ff} = M\dot\nu_r + C(\nu_r)\nu_r + D(\nu_r)\nu_r + g(q)$$
+```math
+\tau_{ff} = M\dot\nu_r + C(\nu_r)\nu_r + D(\nu_r)\nu_r + g(q)
+```
 
 At rest and level this is the constant $W - B$ on z, which is what `force_feedforward` does today.
 
 **Tier 2, inverse dynamics**, which replaces the PID:
 
-$$a = a_d + K_d(v_d - Rv) + K_p(p_d - p)\ \text{(world)},\qquad
-\dot v = R^Ta - \omega\times v$$
+```math
+a = a_d + K_d(v_d - Rv) + K_p(p_d - p)\ \text{(world)},\qquad
+\dot v = R^Ta - \omega\times v
+```
 
-$$\dot\omega = \dot\omega_r + K_d'(\omega_r - \omega) + K_p'\,\mathrm{Log}(q^{-1}\otimes q_d)\ \text{(body)}$$
+```math
+\dot\omega = \dot\omega_r + K_d'(\omega_r - \omega) + K_p'\,\mathrm{Log}(q^{-1}\otimes q_d)\ \text{(body)}
+```
 
-$$\tau = M\dot\nu + C(\nu)\nu + D(\nu)\nu + g(q)$$
+```math
+\tau = M\dot\nu + C(\nu)\nu + D(\nu)\nu + g(q)
+```
 
 If the model is right, each position error follows $\ddot e + K_d\dot e + K_pe = 0$. Choose a
 bandwidth and a damping ratio: $K_p = \omega_n^2$, $K_d = 2\zeta\omega_n$.
@@ -169,7 +207,9 @@ The equation of motion is linear in 22 numbers: added mass (6), linear and quadr
 weight (1) and $W r_g - B r_b$ (3). $r_g$ and $r_b$ cannot be told apart from motion alone; only
 the combination matters. Integrating over a window avoids differentiating the noisy DVL:
 
-$$\int\tau\,dt = M\,\Delta\nu + \int\left(S(\nu)M\nu + D(\nu)\nu + g(q)\right)dt$$
+```math
+\int\tau\,dt = M\,\Delta\nu + \int\left(S(\nu)M\nu + D(\nu)\nu + g(q)\right)dt
+```
 
 One row per axis and window gives a least-squares problem. $M_{RB}$ is assumed known. Noise in $\nu$
 also appears in the regressors, which biases the result slightly; longer windows reduce it. A DVL delay biases it
