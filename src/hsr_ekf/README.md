@@ -4,7 +4,7 @@
 The stock `robot_localization` filter is still the default.
 
 - [Summary](#summary)
-- [`DERIVATION.md`](../localization/DERIVATION.md): the mathematics
+- [The filter in equations](#the-filter-in-equations), with the full derivation in [`DERIVATION.md`](../localization/DERIVATION.md)
 - [Run](#run), [interface](#ekf_node-interface), [files](#files), [tuning](#tuning), [tests](#tests)
 - [Simulator results](#simulator-results)
 - [`TEAM_MEMO.md`](TEAM_MEMO.md): what the project needs from each subteam
@@ -55,6 +55,53 @@ These numbers are optimistic, because the filter uses the simulator's own values
 
 **Next step.** Run the new filter beside the current one in the pool, without letting it control anything,
 and compare the two.
+
+## The filter in equations
+
+The filter is a quaternion error-state EKF. This is the short version; every step is derived in
+[`DERIVATION.md`](../localization/DERIVATION.md).
+
+**State.** Position $p$ (world), attitude $q$, and body velocities $v$, $\omega$, with
+$\nu = [v;\omega]$ and $R = R(q)$. The covariance $P$ describes the 12 errors
+$\delta x = [\delta p, \delta\theta, \delta v, \delta\omega]$.
+
+**Vehicle model.** Inertia with added mass, Coriolis, drag, and weight and buoyancy balance the thrust:
+
+```math
+M\dot\nu + C(\nu)\nu + D(\nu)\nu + g(q) = \tau
+```
+
+**Predict.** Integrate the motion, and grow the uncertainty with the Jacobian $F$ of that same motion:
+
+```math
+\dot p = Rv, \qquad \dot q = \tfrac12\,q\otimes[\omega;0], \qquad
+\dot\nu = M^{-1}\left(\tau - C(\nu)\nu - D(\nu)\nu - g(q)\right)
+```
+
+```math
+\Phi = I + F\,\Delta t, \qquad P \leftarrow \Phi P\Phi^T + Q_d
+```
+
+**Update.** Compare each reading $z$ with its prediction $h(x)$, and correct by the gain $K$:
+
+```math
+y = z - h(x), \qquad S = HPH^T + \mathcal R, \qquad K = PH^TS^{-1}, \qquad x \leftarrow x\oplus Ky
+```
+
+```math
+P \leftarrow G\left[(I-KH)P(I-KH)^T + K\mathcal RK^T\right]G^T
+```
+
+For attitude, $y$ is the rotation from the predicted to the measured attitude. A reading is rejected when
+$y^TS^{-1}y > 25$.
+
+| To read about | `DERIVATION.md` |
+|---|---|
+| Kinematics and dynamics | Sections 2 and 3 |
+| Jacobians $F$ and $H$ | Sections 4 and 7 |
+| Predict and update | Sections 5 and 6 |
+| Control laws | Section 8 |
+| Fitting the coefficients | Section 9 |
 
 ## Run
 
